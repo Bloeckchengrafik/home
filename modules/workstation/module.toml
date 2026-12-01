@@ -1,0 +1,5 @@
+[module]
+description = "Baseline workstation modules"
+
+[depends]
+modules = ["public:core", "public:git", "public:ssh"]

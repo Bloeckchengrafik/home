@@ -1,0 +1,5 @@
+[module]
+description = "Baseline command-line utilities"
+
+[depends.packages]
+common = ["curl", "jq"]

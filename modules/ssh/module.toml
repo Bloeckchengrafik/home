@@ -1,0 +1,7 @@
+[module]
+description = "OpenSSH client"
+
+[depends.packages]
+arch = ["openssh"]
+fedora = ["openssh-clients"]
+debian = ["openssh-client"]

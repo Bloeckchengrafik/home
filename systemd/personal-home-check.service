@@ -1,0 +1,6 @@
+[Unit]
+Description=Check for personal environment updates
+
+[Service]
+Type=oneshot
+ExecStart="%h/home/home" check --notify

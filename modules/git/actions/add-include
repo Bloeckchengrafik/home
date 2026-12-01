@@ -1,0 +1,26 @@
+#!/bin/sh
+set -eu
+
+config=$HOME/.gitconfig
+include='~/.config/git/personal-home.gitconfig'
+
+if [ ! -r "$HOME/.config/git/personal-home.gitconfig" ]; then
+    echo "The managed Git config must be installed before adding its include." >&2
+    exit 1
+fi
+
+if [ -L "$config" ] || { [ -e "$config" ] && [ ! -f "$config" ]; }; then
+    echo "~/.gitconfig isn't a regular file. Add the include to it manually." >&2
+    exit 1
+fi
+
+if git config --file "$config" --no-includes --fixed-value --get-all include.path "$include" >/dev/null; then
+    echo "The Git config include is already present."
+    exit 0
+else
+    status=$?
+    [ "$status" -eq 1 ] || exit "$status"
+fi
+
+git config --file "$config" --no-includes --add include.path "$include"
+echo "Added $include to ~/.gitconfig."

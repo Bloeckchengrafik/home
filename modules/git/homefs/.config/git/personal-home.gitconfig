@@ -1,0 +1,14 @@
+[user]
+        email = christian.bergschneider@sva.de
+        name = Christian Bergschneider
+        signingkey = F2212F875BB389BB762172E23991F97F5FA28D3E
+[pull]
+        rebase = false
+[core]
+        autocrlf = input
+[commit]
+        gpgsign = true
+[push]
+        autoSetupRemote = true
+[init]
+        defaultBranch = main

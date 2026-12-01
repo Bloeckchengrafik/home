@@ -1,0 +1,8 @@
+[module]
+description = "Git command-line client"
+
+[depends.packages]
+common = ["git"]
+
+[actions]
+add-include = "Add the managed Git config include to ~/.gitconfig"

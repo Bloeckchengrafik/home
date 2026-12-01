@@ -1,0 +1,10 @@
+[Unit]
+Description=Periodically check for personal environment updates
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target
