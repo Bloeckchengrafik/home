@@ -1,0 +1,12 @@
+[module]
+description = "Centered c3270 mainframe client and host launcher"
+
+[depends.packages]
+common = ["tmux", "fzf", "pass"]
+arch = ["python"]
+fedora = ["python3", "x3270-text"]
+debian = ["python3", "c3270"]
+
+[files.mode]
+"rootfs/usr/bin/mainframe" = "0755"
+"rootfs/usr/lib/mainframe/fill-password" = "0755"
