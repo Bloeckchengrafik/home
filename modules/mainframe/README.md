@@ -24,12 +24,15 @@ window dimensions. Use `--plain` to bypass tmux; when already inside tmux it
 also runs directly. Live popup resize behavior depends on tmux version.
 This is not a persistent session manager.
 
-For optional password fill, set password_entry on a TLS host and store its
+For optional password fill, set password_entry on a configured host and store its
 password in pass. On the correct password field press Ctrl+A then p. This
-uses c3270 child-script pipes, checks host and TLS state, does not submit
+uses c3270 child-script pipes, checks host and, when required, TLS state, does not submit
 the field, and does not use a clipboard or put the password in arguments.
 The helper intentionally fails closed if the emulator cannot report the
 expected connection metadata. Only printable ASCII passwords are supported.
+TLS defaults to true. Explicitly set tls = false for hosts reachable through a
+trusted VPN; the default port then becomes 23 and password fill remains available.
+The launcher does not verify VPN connectivity.
 Do not enable emulator tracing when using this feature. Host-specific
 automatic login macros are intentionally left for private extensions.
 

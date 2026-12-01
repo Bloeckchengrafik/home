@@ -39,8 +39,6 @@ def load_hosts(directory=HOSTS):
                 or (entry is not None and (not isinstance(entry, str) or not entry
                     or entry.startswith("-") or any(ord(c) < 32 for c in entry)))):
             raise ValueError(f"{name}: invalid host settings")
-        if entry and not tls:
-            raise ValueError(f"{name}: password integration requires TLS")
         hosts[name] = dict(address=address, tls=tls, port=port, model=model,
                            label=label, password_entry=entry)
     return hosts
@@ -78,9 +76,11 @@ def launch(name, host, plain=False):
     command = emulator_command(name, host)
     env = dict(os.environ)
     env.pop("MAINFRAME_PASSWORD_ENTRY", None)
+    env.pop("MAINFRAME_REQUIRE_TLS", None)
     if host["password_entry"]:
         env["MAINFRAME_PASSWORD_ENTRY"] = host["password_entry"]
         env["MAINFRAME_EXPECTED_HOST"] = host["address"]
+        env["MAINFRAME_REQUIRE_TLS"] = "1" if host["tls"] else "0"
     if plain or os.environ.get("TMUX"):
         return subprocess.call(command, env=env)
     if not sys.stdin.isatty() or not sys.stdout.isatty():

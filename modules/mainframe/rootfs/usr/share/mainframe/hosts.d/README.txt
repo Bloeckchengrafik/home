@@ -10,3 +10,7 @@ model = 2
 # password_entry = "university/mainframe"
 
 Prefer a private HOME extension with independent files in this directory.
+
+For a VPN-only plaintext host, set tls = false and port = 23 (the default
+when TLS is disabled). Password fill is supported with either setting.
+The launcher does not verify VPN connectivity.
