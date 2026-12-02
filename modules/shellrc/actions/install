@@ -1,0 +1,30 @@
+#!/bin/sh
+set -eu
+umask 077
+
+config=$HOME/.bashrc
+loader=$HOME/.bashrc.d.include.sh
+line='if [ -r "$HOME/.bashrc.d.include.sh" ]; then source "$HOME/.bashrc.d.include.sh"; fi'
+
+if [ ! -r "$loader" ]; then
+    echo "Install the managed Bash loader before adding it to ~/.bashrc." >&2
+    exit 1
+fi
+
+if [ -L "$config" ] || { [ -e "$config" ] && [ ! -f "$config" ]; }; then
+    echo "~/.bashrc isn't a regular file. Add the loader to it manually." >&2
+    exit 1
+fi
+
+if [ -f "$config" ]; then
+    if grep -Fqx -- "$line" "$config"; then
+        echo "The Bash loader is already in ~/.bashrc."
+        exit 0
+    else
+        status=$?
+        [ "$status" -eq 1 ] || exit "$status"
+    fi
+fi
+
+printf '\n%s\n' "$line" >> "$config"
+echo "Added the Bash loader to ~/.bashrc."

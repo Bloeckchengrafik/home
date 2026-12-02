@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Launch a configured TN3270 host in an isolated tmux popup."""
+"""Launch a configured TN3270 host in an automatically centered tmux view."""
 import argparse
 import os
 from pathlib import Path
@@ -12,6 +12,7 @@ import tomllib
 import uuid
 
 HOSTS = Path("/usr/share/mainframe/hosts.d")
+TMUX_CONFIG = "/usr/share/mainframe/tmux.conf"
 MODELS = {2: 80, 3: 80, 4: 80, 5: 132}
 
 
@@ -72,6 +73,28 @@ def emulator_command(name, host):
     return command + [target]
 
 
+
+def popup_hook(tmux, width, *, replace=False):
+    viewer = shlex.join(["env", "-u", "TMUX", "-u", "TMUX_PANE", *tmux,
+                         "attach-session", "-t", "emulator"])
+    # The first format expansion selects the hook's client. Escaped hashes
+    # leave the geometry expression for display-popup to expand on that client.
+    client = ["-c", "#{hook_client}"]
+    centre = "##{e|/|:##{e|-|:##{client_width},##{popup_width}},2}"
+    popup = ["display-popup", *client, "-E", "-B", "-w"]
+    if replace:
+        popup = ["display-popup", *client, "-C", ";", *popup]
+    # tmux rejects an absolute popup width larger than the client.
+    measure = shlex.join([*tmux, "display-message", "-p", *client, "##{client_width}"])
+    choose_width = f'columns=$({measure}) || exit 0; width={width}; '
+    choose_width += '[ "$columns" -ge "$width" ] || width=100%; '
+    geometry = ["-h", "100%", "-x", centre, "-y", "0", viewer]
+    # Run the popup on its own command queue so it cannot block resize hooks.
+    # A replaced viewer may exit with an error. The emulator's pane, rather
+    # than the viewer's exit status, determines the lifetime of the session.
+    command = choose_width + shlex.join([*tmux, *popup]) + ' "$width" ' + shlex.join(geometry) + " || :"
+    return "run-shell -b " + shlex.quote(command)
+
 def launch(name, host, plain=False):
     command = emulator_command(name, host)
     env = dict(os.environ)
@@ -81,23 +104,41 @@ def launch(name, host, plain=False):
         env["MAINFRAME_PASSWORD_ENTRY"] = host["password_entry"]
         env["MAINFRAME_EXPECTED_HOST"] = host["address"]
         env["MAINFRAME_REQUIRE_TLS"] = "1" if host["tls"] else "0"
-    if plain or os.environ.get("TMUX"):
+    if plain:
         return subprocess.call(command, env=env)
     if not sys.stdin.isatty() or not sys.stdout.isatty():
         raise ValueError("Launch mainframe in a terminal")
-    if os.get_terminal_size().columns < MODELS[host["model"]]:
+    size = os.get_terminal_size(sys.stdout.fileno())
+    width = MODELS[host["model"]]
+    if size.columns < width:
         raise ValueError("Terminal is too narrow for the selected 3270 model")
+
+    # The viewer can be replaced without ending the emulator's detached session.
+    env.pop("TMUX", None)
+    env.pop("TMUX_PANE", None)
     socket = "mainframe-" + uuid.uuid4().hex
-    tmux = ["tmux", "-L", socket, "-f", "/usr/share/mainframe/tmux.conf"]
-    # A private, ephemeral server avoids changing any existing tmux sessions.
-    # A single shell command is quoted explicitly for older tmux versions.
-    popup = shlex.join(command)
+    tmux = ["tmux", "-L", socket, "-f", TMUX_CONFIG]
+    start_emulator = (
+        "set-hook -u -t emulator client-attached ; "
+        "respawn-pane -k -t emulator: " + shlex.quote(shlex.join(command))
+    )
     try:
-        return subprocess.call(tmux + [
-            "new-session", "sleep infinity", ";",
-            "display-popup", "-E", "-B", "-w", str(MODELS[host["model"]]),
-            "-h", "100%", "-x", "C", "-y", "0", popup, ";",
-            "kill-session"], env=env)
+        # Keep the emulator's dimensions when the visible terminal is narrowed.
+        # Start it on the first viewer attach so its initial output is visible.
+        setup = [
+            "new-session", "-d", "-s", "emulator",
+            "-x", str(width), "-y", str(size.lines), "sleep infinity", ";",
+            "set-option", "-w", "-t", "emulator:", "window-size", "manual", ";",
+            "set-option", "-w", "-t", "emulator:", "remain-on-exit", "on", ";",
+            "set-hook", "-t", "emulator", "client-attached", start_emulator, ";",
+            "set-hook", "-t", "emulator", "pane-died", "kill-session -t view", ";",
+            "new-session", "-d", "-s", "view", "sleep infinity", ";",
+            "set-hook", "-t", "view", "client-attached",
+            "set-option -s exit-unattached on ; " + popup_hook(tmux, width), ";",
+            "set-hook", "-t", "view", "client-resized", popup_hook(tmux, width, replace=True), ";",
+            "attach-session", "-t", "view",
+        ]
+        return subprocess.call(tmux + setup, env=env)
     finally:
         subprocess.run(tmux + ["kill-server"], env=env,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

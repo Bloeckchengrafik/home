@@ -3,6 +3,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import tomllib
 from pathlib import Path
 
@@ -94,6 +95,35 @@ def committed_modules(path, revision, source):
     return result
 
 
+def prepare_remote_cache(repo, path, url, ref, candidate):
+    initialized = (path / "HEAD").exists()
+    if initialized and git(path, "rev-parse", "--verify", candidate, quiet=True):
+        return
+
+    # Discover the object format before initializing an empty cache. A SHA-1
+    # repository cannot fetch from a SHA-256 remote, or vice versa.
+    refs = git(repo, "ls-remote", "--", url, ref).split()
+    if refs:
+        oid = refs[0]
+    elif re.fullmatch(r"[a-fA-F0-9]{40}|[a-fA-F0-9]{64}", ref):
+        # A pinned object ID need not be advertised as a named ref.
+        oid = ref.encode()
+    else:
+        raise Error(f"Remote source does not advertise ref {ref}")
+    object_format = {40: "sha1", 64: "sha256"}.get(len(oid))
+    if object_format is None:
+        raise Error("Unsupported Git object format advertised by source")
+    if initialized:
+        if git(path, "rev-parse", "--show-object-format").decode().strip() == object_format:
+            return
+        if git(path, "for-each-ref"):
+            raise Error("Source object format differs from the populated Git cache")
+        backup = Path(tempfile.mkdtemp(prefix=path.name + "-old-", dir=path.parent))
+        path.rename(backup / "repository")
+    path.mkdir(parents=True, exist_ok=True)
+    git(path, "init", "--bare", f"--object-format={object_format}")
+
+
 class Sources:
     def __init__(self, repo, cache):
         self.repo = repo
@@ -111,15 +141,13 @@ class Sources:
         candidate = "refs/home-manager/candidate"
         if "url" in spec:
             if fetch:
-                path.mkdir(parents=True, exist_ok=True)
-                if not (path / "HEAD").exists():
-                    git(path, "init", "--bare")
                 ref = spec.get("ref", "HEAD")
                 if not re.fullmatch(r"[a-zA-Z0-9_./-]+", ref):
                     raise Error(f"Invalid source ref: {name}")
                 url = spec["url"]
                 if ":" not in url:
                     url = str((self.repo / url).resolve())
+                prepare_remote_cache(self.repo, path, url, ref, candidate)
                 git(path, "fetch", "--no-tags", "--no-write-fetch-head", "--no-recurse-submodules", "--refmap=", "--",
                     url, f"+{ref}:{candidate}")
             if not (path / "HEAD").exists():

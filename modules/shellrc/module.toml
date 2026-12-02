@@ -1,0 +1,2 @@
+[actions]
+install = "Load the managed Bash drop-ins from ~/.bashrc"

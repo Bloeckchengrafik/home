@@ -18,11 +18,11 @@ installed README.txt for the schema. Private extensions should declare:
 and contribute e.g. `rootfs/usr/share/mainframe/hosts.d/university.toml`.
 Never include actual credentials.
 
-The launcher uses a dedicated ephemeral tmux server and borderless full-height
-popup, with width determined by the 3270 model. It does not force your terminal
-window dimensions. Use `--plain` to bypass tmux; when already inside tmux it
-also runs directly. Live popup resize behavior depends on tmux version.
-This is not a persistent session manager.
+The launcher uses a temporary tmux server and a borderless popup that centers
+within the terminal or current tmux pane. The popup recenters when you resize.
+It reattaches to the same c3270 process, so the connection stays open. If the
+terminal becomes narrower than the 3270 model, the display is clipped until
+you widen the terminal again. Use `--plain` to bypass the popup.
 
 For optional password fill, set password_entry on a configured host and store its
 password in pass. On the correct password field press Ctrl+A then p. This

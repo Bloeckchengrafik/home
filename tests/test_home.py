@@ -178,6 +178,24 @@ class DeploymentTests(unittest.TestCase):
                                   modules, lambda _: True, {"private"}, None)
         self.assertEqual(desired, {"private:old": record})
 
+    def test_sha256_source_replaces_empty_sha1_cache(self):
+        upstream = self.base / "sha256-source"
+        upstream.mkdir()
+        (upstream / "modules/test").mkdir(parents=True)
+        (upstream / "modules/test/module.toml").write_text("")
+        subprocess.run(["git", "init", "-q", "--object-format=sha256", str(upstream)], check=True)
+        subprocess.run(["git", "-C", str(upstream), "add", "."], check=True)
+        subprocess.run(["git", "-C", str(upstream), "-c", "commit.gpgsign=false",
+                        "-c", "user.name=Test", "-c", "user.email=test@example.test",
+                        "commit", "-qm", "source"], check=True)
+        (self.repo / "sources.local.toml").write_text('[sources.private]\nurl="../sha256-source"\n')
+        sources = Sources(self.repo, self.cache)
+        cached = sources.location("private")
+        cached.mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", "--bare", "--object-format=sha1", str(cached)], check=True)
+        self.assertEqual(len(sources.revision("private", True)), 64)
+        self.assertIn("private:test", sources.load()[0])
+
     def test_upstream_fetch_preserves_dirty_tree_and_extension_needs_approval(self):
         module_dir = self.repo / "modules/test"
         module_dir.mkdir(parents=True)
