@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Mainframe
+Comment=Connect to a configured IBM mainframe
+Exec=mainframe
+TryExec=mainframe
+Icon=utilities-terminal
+Terminal=true
+Categories=Network;System;
