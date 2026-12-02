@@ -1,2 +1,8 @@
+[depends]
+modules = ["public:ssh"]
+
+[depends.packages]
+common = ["keychain"]
+
 [actions]
 install = "Load the managed Bash drop-ins from ~/.bashrc"
